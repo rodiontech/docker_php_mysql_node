@@ -1,0 +1,61 @@
+version: "3.9"
+
+
+
+services:
+
+  nginx:
+    image: "nginx:stable-alpine"
+    ports:
+      - "8000:80"
+    volumes:
+      - ./.docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - .:/var/www/html
+
+
+  backend: # php,php-libs,curl,git,composer
+    build:
+      context: .
+      dockerfile: ./.docker/backend/Dockerfile
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    tty: true
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - ./.docker/backend/php.ini:/usr/local/etc/php/php.ini
+
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "3306:3306"
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    environment:
+      MYSQL_DATABASE: laravel
+      MYSQL_ROOT_PASSWORD: 'root'
+      MYSQL_USER: 'appuser'
+      MYSQL_PASSWORD: 'appuser'
+    volumes:
+      - ./.docker/mysql/my.cnf:/etc/mysql/my.cnf
+      - ./.docker/mysql/volume:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping" ]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+
+
+  node:
+      build:
+          context: .
+          dockerfile: ./.docker/nodejs/Dockerfile
+      tty: true
+      ports:
+          - "5173:5173"
+      working_dir: /var/www/html
+      volumes:
+          - .:/var/www/html
