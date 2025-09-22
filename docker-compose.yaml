@@ -1,8 +1,10 @@
-version: "3.9"
+#version: "3.9"
 
 
+x-php-version: &php-version "8.1.7-fpm"
 
 services:
+
 
   nginx:
     image: "nginx:stable-alpine"
@@ -17,14 +19,26 @@ services:
     build:
       context: .
       dockerfile: ./.docker/backend/Dockerfile
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      args:
+        PHP_VERSION: *php-version
     restart: unless-stopped
     tty: true
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html
       - ./.docker/backend/php.ini:/usr/local/etc/php/php.ini
+
+
+  cron:
+    build:
+      context: .
+      dockerfile: ./.docker/cron/Dockerfile
+      args:
+        PHP_VERSION: *php-version
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
 
 
   mysql:
@@ -35,18 +49,23 @@ services:
       - "3306:3306"
     command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
     environment:
-      MYSQL_DATABASE: db_name
+      MYSQL_DATABASE: ${DB_DATABASE}
       MYSQL_ROOT_PASSWORD: 'root'
-      MYSQL_USER: 'appuser'
-      MYSQL_PASSWORD: 'appuser'
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - ./.docker/mysql/my.cnf:/etc/mysql/my.cnf
       - ./.docker/mysql/volume:/var/lib/mysql
     healthcheck:
       test: [ "CMD", "mysqladmin", "ping" ]
       interval: 5s
       timeout: 2s
       retries: 5
+
+
+  redis:
+    image: redis:3.2.6
+    restart: unless-stopped
+    tty: true
 
 
   node:
@@ -59,3 +78,5 @@ services:
       working_dir: /var/www/html
       volumes:
           - .:/var/www/html
+
+
